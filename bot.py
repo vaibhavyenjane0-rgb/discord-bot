@@ -3,6 +3,7 @@ import json
 import os
 from datetime import datetime, timedelta
 
+from aiohttp import web
 import discord
 from discord.ext import commands
 from dotenv import load_dotenv
@@ -40,6 +41,22 @@ bot = commands.Bot(
     intents=intents,
     help_command=None,
 )
+
+web_started = False
+
+
+async def health_handler(request):
+    return web.Response(text="Bot is alive")
+
+
+async def start_web_server():
+    app = web.Application()
+    app.router.add_get("/", health_handler)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    port = int(os.getenv("PORT", 10000))
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
 
 
 # --- WHITELIST CHECK DECORATOR ---
@@ -97,7 +114,11 @@ def create_log_embed(title, description, color=discord.Color.from_rgb(47, 49, 54
 
 @bot.event
 async def on_ready():
+    global web_started
     print(f"Logged in as {bot.user} | Prefix: {PREFIX}")
+    if not web_started:
+        web_started = True
+        bot.loop.create_task(start_web_server())
 
 
 # --- 1. CLASSIC HELP COMMAND ---
